@@ -1,0 +1,24 @@
+name: SeatLock validation
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate real MongoDB and Redis
+        shell: bash
+        run: |
+          mkdir -p reports
+          docker compose -p seatlock-validation -f compose.yaml -f compose.test.yaml up -d --build --wait api worker
+          docker compose -p seatlock-validation -f compose.yaml -f compose.test.yaml run --rm -T api npm run lint
+          docker compose -p seatlock-validation -f compose.yaml -f compose.test.yaml run --rm -T api npm run test:unit
+          docker compose -p seatlock-validation -f compose.yaml -f compose.test.yaml run --rm -T api npm test
+          docker compose -p seatlock-validation -f compose.yaml -f compose.test.yaml run --rm -T api npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: validation-reports
+          path: reports/
+      - name: Cleanup
+        if: always()
+        run: docker compose -p seatlock-validation -f compose.yaml -f compose.test.yaml down -v

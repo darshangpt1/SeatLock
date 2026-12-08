@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+node_modules
+**/node_modules
+dist
+frontend/dist
+.git
+reports*
+*.zip
+*.log
+docs/RESUME.md
+docs/INTERVIEW.md

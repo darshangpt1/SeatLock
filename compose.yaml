@@ -1,0 +1,52 @@
+services:
+  mongo:
+    image: mongo:7.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes: ["mongodata:/data/db"]
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'try { if (!db.hello().isWritablePrimary) { try { rs.initiate({_id: \"rs0\",members:[{_id:0,host:\"mongo:27017\"}]}) } catch(e) {} quit(1) } } catch(e) { quit(1) }' "]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build: .
+    environment: &env
+      MONGO_URL: mongodb://mongo:27017/?replicaSet=rs0
+      REDIS_URL: redis://redis:6379
+      DB_NAME: seatlock
+      JWT_SECRET: ${JWT_SECRET:-local-development-change-this-secret-7e7b1f}
+      HOLD_MS: ${HOLD_MS:-15000}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
+      API_URL: http://api:3000
+    depends_on:
+      mongo: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    volumes: ["./reports:/app/reports"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+  worker:
+    build: .
+    command: ["npm", "run", "worker"]
+    environment: *env
+    depends_on:
+      api: {condition: service_healthy}
+  frontend:
+    build: {context: ., dockerfile: frontend.Dockerfile}
+    ports: ["127.0.0.1:${WEB_PORT:-8082}:80"]
+    depends_on:
+      api: {condition: service_healthy}
+volumes:
+  mongodata:
+  redisdata:

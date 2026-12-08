@@ -1,0 +1,16 @@
+services:
+  api:
+    environment:
+      DB_NAME: seatlock_validation
+      HOLD_MS: 15000
+      BENCH_REQUESTS: ${BENCH_REQUESTS:-200}
+      BENCH_CONCURRENCIES: ${BENCH_CONCURRENCIES:-1,10,25,50}
+  worker:
+    environment:
+      DB_NAME: seatlock_validation
+  k6:
+    image: grafana/k6:0.57.0
+    volumes: ["./scripts:/scripts:ro", "./reports:/reports"]
+    environment:
+      API_URL: http://api:3000
+    profiles: ["load"]
